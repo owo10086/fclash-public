@@ -71,6 +71,7 @@ class _BarChartState extends State<BarChart>
               _oldData,
               widget.data,
               _animationController.value,
+              Theme.of(context).colorScheme.primary,
             ),
             size: Size(container.maxWidth, container.maxHeight),
           );
@@ -84,8 +85,9 @@ class BarChartPainter extends CustomPainter {
   final List<BarChartData> oldData;
   final List<BarChartData> newData;
   final double progress;
+  final Color color;
 
-  BarChartPainter(this.oldData, this.newData, this.progress);
+  BarChartPainter(this.oldData, this.newData, this.progress, this.color);
 
   Map<String, Rect> getRectMap(List<BarChartData> dataList, Size size) {
     final spacing = size.width * 0.05;
@@ -119,7 +121,7 @@ class BarChartPainter extends CustomPainter {
     final newRectMap = getRectMap(newData, size);
 
     final paint = Paint()
-      ..color = Colors.blue
+      ..color = color
       ..style = PaintingStyle.fill;
     final newRectEntries = newRectMap.entries.toList();
     for (int i = 0; i < newRectEntries.length; i++) {
@@ -141,7 +143,8 @@ class BarChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(BarChartPainter oldDelegate) {
-    return oldDelegate.progress != progress ||
+    return oldDelegate.color != color ||
+        oldDelegate.progress != progress ||
         oldDelegate.oldData != oldData ||
         oldDelegate.newData != newData;
   }

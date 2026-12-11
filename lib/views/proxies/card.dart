@@ -254,12 +254,16 @@ class ProxyCard extends StatelessWidget {
     final isComputedSelected = groupType.isComputedSelected;
     final isSelector = groupType == GroupType.Selector;
     if (isComputedSelected || isSelector) {
+      final scope = ProxySelectionScope.of(context);
       final currentProxyName = ref.read(getProxyNameProvider(groupName));
       final nextProxyName = switch (isComputedSelected) {
-        true => currentProxyName == proxy.name ? '' : proxy.name,
+        true =>
+          scope?.canSelect == null && currentProxyName == proxy.name
+              ? ''
+              : proxy.name,
         false => proxy.name,
       };
-      final scope = ProxySelectionScope.of(context);
+      if (scope?.canSelect?.call(groupName, nextProxyName) == false) return;
       if (scope != null) {
         await scope.onSelect(groupName, nextProxyName);
       } else {
@@ -324,18 +328,32 @@ class ProxyCard extends StatelessWidget {
               final global = ref.watch(globalNodeStateProvider);
               selectedProxyName = global.pending ?? global.confirmed;
             }
-            return CommonCard(
-              key: key,
-              onPressed: () {
-                _changeProxy(context, ref);
-              },
-              radius: AppRadius.input,
-              isSelected: selectedProxyName == proxy.name,
-              selectedBorderSide: BorderSide(
-                color: context.appColors.accent,
-                width: 1.5,
+            final scope = ProxySelectionScope.of(context);
+            final nextName =
+                scope?.canSelect == null &&
+                    groupType.isComputedSelected &&
+                    selectedProxyName == proxy.name
+                ? ''
+                : proxy.name;
+            final allowed = scope?.canSelect?.call(groupName, nextName) ?? true;
+            return Semantics(
+              enabled: allowed,
+              hint: allowed ? null : '请先完成延迟测试，再选择有延迟的节点',
+              child: CommonCard(
+                key: key,
+                onPressed: allowed
+                    ? () {
+                        _changeProxy(context, ref);
+                      }
+                    : null,
+                radius: AppRadius.input,
+                isSelected: selectedProxyName == proxy.name,
+                selectedBorderSide: BorderSide(
+                  color: context.appColors.accent,
+                  width: 1.5,
+                ),
+                child: child!,
               ),
-              child: child!,
             );
           },
           child: child,

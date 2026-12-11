@@ -111,8 +111,15 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
                 trailing: IconButton(
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
-                  style: IconButton.styleFrom(minimumSize: Size.zero),
-                  icon: const Icon(Icons.block),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 22,
+                    height: 22,
+                  ),
+                  style: IconButton.styleFrom(
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: const Icon(Icons.block, size: 16),
                   onPressed: () {
                     _handleBlockConnection(trackerInfo.id);
                   },

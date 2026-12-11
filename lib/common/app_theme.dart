@@ -96,6 +96,9 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
 }
 
 abstract class AppThemePalette {
+  static Color _accentColor(String value) =>
+      Color(0xFF000000 | int.parse(value.replaceFirst('#', ''), radix: 16));
+
   static AppSemanticColors desktopColors(
     Brightness brightness,
     AppSemanticColors base,
@@ -109,41 +112,53 @@ abstract class AppThemePalette {
       secondaryText: dark ? const Color(0xFFA3ABBA) : const Color(0xFF5B6474),
       tertiaryText: dark ? const Color(0xFF6B7383) : const Color(0xFF9AA2B1),
       divider: dark ? const Color(0xFF2A2F3A) : const Color(0xFFE6E9EF),
-      accent: dark ? const Color(0xFF5B8CFF) : const Color(0xFF2F6BFF),
     );
   }
 
-  static Color desktopSelection(Brightness brightness) =>
-      brightness == Brightness.dark
-      ? const Color(0xFF23304D)
-      : const Color(0xFFE8EFFF);
+  static Color desktopSelection(Brightness brightness, {Color? accent}) {
+    final dark = brightness == Brightness.dark;
+    final base = dark ? AppThemePalette.dark : light;
+    final colors = desktopColors(brightness, base);
+    return Color.alphaBlend(
+      // 选中底色要一眼看得出；底上的文字用正文色保证对比度，主色只留给图标。
+      (accent ?? colors.accent).withValues(alpha: 0.12),
+      colors.surface,
+    );
+  }
 
-  static const light = AppSemanticColors(
-    canvas: Color(0xFFF2F2F7),
-    surface: Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFFFFFFF),
-    primaryText: Color(0xFF000000),
-    secondaryText: Color(0x993C3C43),
-    tertiaryText: Color(0x4D3C3C43),
-    divider: Color(0x2E3C3C43),
-    accent: Color(0xFF007AFF),
-    success: Color(0xFF34C759),
-    warning: Color(0xFFFF9500),
-    danger: Color(0xFFFF3B30),
+  static final light = AppSemanticColors(
+    canvas: const Color(0xFFF2F2F7),
+    surface: const Color(0xFFFFFFFF),
+    surfaceElevated: const Color(0xFFFFFFFF),
+    primaryText: const Color(0xFF000000),
+    secondaryText: const Color(0x993C3C43),
+    tertiaryText: const Color(0x4D3C3C43),
+    divider: const Color(0x2E3C3C43),
+    accent: _accentColor(
+      const String.fromEnvironment('APP_ACCENT_COLOR', defaultValue: '#007AFF'),
+    ),
+    success: const Color(0xFF34C759),
+    warning: const Color(0xFFFF9500),
+    danger: const Color(0xFFFF3B30),
   );
 
-  static const dark = AppSemanticColors(
-    canvas: Color(0xFF000000),
-    surface: Color(0xFF121212),
-    surfaceElevated: Color(0xFF1C1C1E),
-    primaryText: Color(0xFFF5F5F7),
-    secondaryText: Color(0xFFAEAEB2),
-    tertiaryText: Color(0xFF8E8E93),
-    divider: Color(0xFF38383A),
-    accent: Color(0xFF0A84FF),
-    success: Color(0xFF30D158),
-    warning: Color(0xFFFF9F0A),
-    danger: Color(0xFFFF453A),
+  static final dark = AppSemanticColors(
+    canvas: const Color(0xFF000000),
+    surface: const Color(0xFF121212),
+    surfaceElevated: const Color(0xFF1C1C1E),
+    primaryText: const Color(0xFFF5F5F7),
+    secondaryText: const Color(0xFFAEAEB2),
+    tertiaryText: const Color(0xFF8E8E93),
+    divider: const Color(0xFF38383A),
+    accent: _accentColor(
+      const String.fromEnvironment(
+        'APP_ACCENT_COLOR_DARK',
+        defaultValue: '#0A84FF',
+      ),
+    ),
+    success: const Color(0xFF30D158),
+    warning: const Color(0xFFFF9F0A),
+    danger: const Color(0xFFFF453A),
   );
 }
 
@@ -201,6 +216,7 @@ abstract class AppSpacing {
   static const double iconButtonSize = 36.0;
   static const double separatorInset = 16.0;
   static const double sidebarWidth = 184.0;
+  static const double desktopSidebarWidth = 168.0;
   static const double sidebarItemHeight = 40.0;
   static const double sidebarItemGap = 8.0;
 }

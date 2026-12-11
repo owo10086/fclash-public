@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/delay_batch_result.dart';
+import 'package:fl_clash/onboarding/first_use_overlay.dart';
 import 'package:fl_clash/common/proxy_search.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/common.dart';
@@ -16,7 +18,9 @@ import 'common.dart';
 typedef ProxyGroupViewKeyMap = Map<String, GlobalKey<ProxyGroupViewState>>;
 
 class ProxiesTabView extends ConsumerStatefulWidget {
-  const ProxiesTabView({super.key});
+  const ProxiesTabView({super.key, this.guided = false});
+
+  final bool guided;
 
   static Map<String, PageStorageKey> pageListStoreMap = {};
 
@@ -59,10 +63,10 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
     _keyMap[currentGroupName]?.currentState?.scrollToSelected();
   }
 
-  Future<void> delayTestCurrentGroup() async {
+  Future<DelayBatchResult> delayTestCurrentGroup() async {
     final currentGroupName = ref.read(proxiesTabStateProvider).currentGroupName;
     final currentState = _keyMap[currentGroupName]?.currentState;
-    await delayTest(currentState?.searchProxies ?? [], currentState?.testUrl);
+    return delayTest(currentState?.searchProxies ?? [], currentState?.testUrl);
   }
 
   Widget _buildMoreButton() {
@@ -215,31 +219,34 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
               return Stack(
                 alignment: AlignmentDirectional.centerStart,
                 children: [
-                  TabBar(
-                    controller: _tabController,
-                    padding: EdgeInsets.only(
-                      left: 16,
-                      right: 16 + (value ? 16 : 0),
-                    ),
-                    dividerColor: Colors.transparent,
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    overlayColor: const WidgetStatePropertyAll(
-                      Colors.transparent,
-                    ),
-                    tabs: [
-                      for (final group in groups)
-                        Tab(
-                          child: Builder(
-                            builder: (context) {
-                              return EmojiText(
-                                group.name,
-                                style: DefaultTextStyle.of(context).style,
-                              );
-                            },
+                  FirstUseTarget(
+                    id: FirstUseTargetId.groupSelector,
+                    child: TabBar(
+                      controller: _tabController,
+                      padding: EdgeInsets.only(
+                        left: 16,
+                        right: 16 + (value ? 16 : 0),
+                      ),
+                      dividerColor: Colors.transparent,
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      overlayColor: const WidgetStatePropertyAll(
+                        Colors.transparent,
+                      ),
+                      tabs: [
+                        for (final group in groups)
+                          Tab(
+                            child: Builder(
+                              builder: (context) {
+                                return EmojiText(
+                                  group.name,
+                                  style: DefaultTextStyle.of(context).style,
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                   if (value) Positioned(right: 0, child: child!),
                 ],
@@ -265,25 +272,30 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
           ),
         ),
         Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: [
-              for (final group in groups)
-                ProxyGroupView(
-                  key: _keyMap.updateCacheValue(
-                    group.name,
-                    () => GlobalKey<ProxyGroupViewState>(),
+          child: _guidedGrid(
+            TabBarView(
+              controller: _tabController,
+              children: [
+                for (final group in groups)
+                  ProxyGroupView(
+                    key: _keyMap.updateCacheValue(
+                      group.name,
+                      () => GlobalKey<ProxyGroupViewState>(),
+                    ),
+                    group: group,
+                    columns: state.columns,
+                    cardType: state.proxyCardType,
                   ),
-                  group: group,
-                  columns: state.columns,
-                  cardType: state.proxyCardType,
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
     );
   }
+
+  Widget _guidedGrid(Widget child) =>
+      widget.guided ? FirstUseNodeViewport(child: child) : child;
 }
 
 class ProxyGroupView extends ConsumerStatefulWidget {

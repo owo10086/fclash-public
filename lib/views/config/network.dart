@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/views/access.dart';
+import 'package:fl_clash/views/config/general.dart' show KeepAliveIntervalItem;
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:path/path.dart' show dirname, join;
 
 class VPNItem extends ConsumerWidget {
   const VPNItem({super.key});
@@ -303,12 +308,33 @@ final networkItems = [
         const AllowBypassItem(),
         const Ipv6Item(),
         const DNSHijackingItem(),
+        ListItem.open(
+          leading: const Icon(Icons.view_list),
+          title: Text(appLocalizations.accessControl),
+          subtitle: Text(appLocalizations.accessControlDesc),
+          delegate: const OpenDelegate(widget: AccessView()),
+        ),
       ],
     ),
   if (system.isDesktop)
     ...generateGroupedSection(
       title: appLocalizations.system,
-      items: [BypassDomainItem()],
+      items: [
+        const BypassDomainItem(),
+        if (system.isWindows)
+          ListItem(
+            leading: const Icon(Icons.lock),
+            title: Text(appLocalizations.loopback),
+            subtitle: Text(appLocalizations.loopbackDesc),
+            onTap: () {
+              final executable = join(
+                dirname(Platform.resolvedExecutable),
+                'EnableLoopback.exe',
+              );
+              windows?.runas('"$executable"', '');
+            },
+          ),
+      ],
     ),
   ...generateGroupedSection(
     title: appLocalizations.options,
@@ -322,6 +348,11 @@ final networkItems = [
       ],
     ],
   ),
+  if (system.isDesktop)
+    ...generateGroupedSection(
+      title: '出站',
+      items: [const KeepAliveIntervalItem()],
+    ),
 ];
 
 class NetworkListView extends StatelessWidget {

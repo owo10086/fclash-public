@@ -20,7 +20,11 @@ extension BuildContextExtension on BuildContext {
     );
   }
 
-  void showSnackBar(String message, {SnackBarAction? action}) {
+  void showSnackBar(
+    String message, {
+    SnackBarAction? action,
+    Widget Function(Widget)? contentBuilder,
+  }) {
     final width = viewWidth;
     EdgeInsets margin;
     if (width < 600) {
@@ -31,7 +35,7 @@ extension BuildContextExtension on BuildContext {
     ScaffoldMessenger.of(this).showSnackBar(
       SnackBar(
         action: action,
-        content: Text(message),
+        content: contentBuilder?.call(Text(message)) ?? Text(message),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(milliseconds: 1500),
         margin: margin,

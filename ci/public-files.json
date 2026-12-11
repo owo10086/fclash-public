@@ -11,7 +11,7 @@
     },
     {
       "path": "lib/common/app_theme.dart",
-      "sha256": "295d0967f1a68e14c69f7d46280a5f28196b6adb4d8149599d53e55d4f5cc2fd"
+      "sha256": "0365dae3c43a12b5c44aa02231f56415b465675bdfbefc19ac277ea9f6e0a208"
     },
     {
       "path": "lib/common/color.dart",
@@ -19,7 +19,7 @@
     },
     {
       "path": "lib/common/context.dart",
-      "sha256": "89756823eba6a9144829a5b248e38314c9a422fe602e9590d89c938eb31971e0"
+      "sha256": "2183a1f079b403508324872a6b276c8908af50c1e1edbd3b7def5f1d145723cc"
     },
     {
       "path": "lib/common/converter.dart",
@@ -103,11 +103,7 @@
     },
     {
       "path": "lib/views/config/advanced.dart",
-      "sha256": "ec08c6788c11cfbb22c71bdc257d1ff06f6c19ceecdad21dcbc47396b3e47975"
-    },
-    {
-      "path": "lib/views/config/config.dart",
-      "sha256": "8d256f2cdae45b91349690e9528447f9a79fb8f60c51a8db428bbecb64092a56"
+      "sha256": "d0ae3ae9c0f66e5472b32e74b07213c9f3d46da1471af779b3ad6df01b82db36"
     },
     {
       "path": "lib/views/config/dns.dart",
@@ -115,11 +111,11 @@
     },
     {
       "path": "lib/views/config/general.dart",
-      "sha256": "d9c79c567630a227e0ffcc5a98a8a0712b50f31da29d0b996d7770b70c151d6a"
+      "sha256": "b03fce30a4b7c8fac7f08ccfda10e44844879025087708ddf87093090c7fec20"
     },
     {
       "path": "lib/views/config/network.dart",
-      "sha256": "f425302eba6bf1c5df6049044aecc995b38e193973be80b18b379073f8c66c36"
+      "sha256": "4f19cd9c2cd8fd441c575f22585a153d6c99e5be2e1a14567b75473e6ee18128"
     },
     {
       "path": "lib/views/config/rules.dart",
@@ -131,11 +127,11 @@
     },
     {
       "path": "lib/views/connection/connections.dart",
-      "sha256": "b3077561a5fea4bd2ab15760fa4a9069b6fb8c97526e5ef24e9333d543e2f9cc"
+      "sha256": "3fbf022915cdca0f49a5a2a1efeea7000eec2f09bfe135227791782cdfd10d14"
     },
     {
       "path": "lib/views/connection/item.dart",
-      "sha256": "a0f088b9cb1c8531e6d8a4f8e33c20e0de4a9ff816b5c2fb7c3d798b6e5a8f84"
+      "sha256": "b09cae0f9327923c0b8ab569e8d1feee4117677499574b8177ac6a5e1c3bfbab"
     },
     {
       "path": "lib/views/connection/list.dart",
@@ -151,15 +147,15 @@
     },
     {
       "path": "lib/views/profiles/overwrite.dart",
-      "sha256": "53b7040b5d1a717621beeaf6afc1340e7fc4b475c7615d61252130fa3fa4108f"
+      "sha256": "dcd30aa32fbd45bd400eed3e70b2b03d4fccae52cf3a24e321545ff5162f3992"
     },
     {
       "path": "lib/views/proxies/card.dart",
-      "sha256": "3c40888a925da1d6e83049474bdb957bfca5b6790cc33f2155620e5d931814ce"
+      "sha256": "0910d91dff0acf18cf4b8a213cce535edfc6aff09e02f34463f5f08f9e783acd"
     },
     {
       "path": "lib/views/proxies/list.dart",
-      "sha256": "e0c824dc8f5dc612c03300496d742d5424d6d14e293beaad59e5a997aeccc0f9"
+      "sha256": "c24ede4d5ed46359a2a7715889f70a035a73c6274c65f29c15398487d156c608"
     },
     {
       "path": "lib/views/proxies/setting.dart",
@@ -167,7 +163,7 @@
     },
     {
       "path": "lib/views/proxies/tab.dart",
-      "sha256": "93ef934ab10406f1d9b59069a09de0c9f3f5eaec0d9e4533433964b276e951b4"
+      "sha256": "d723aca15d6d7a061e1373ab1e0b129a91eb43f11a30aca999039a3b17d34ac2"
     },
     {
       "path": "lib/widgets/activate_box.dart",
@@ -183,7 +179,7 @@
     },
     {
       "path": "lib/widgets/bar_chart.dart",
-      "sha256": "7be0597fd61079e4efe92c4a422991c8d71603a098a039fca3e83a7c2171cd75"
+      "sha256": "e33f98677b2bac3ec6eae02a5d3898c75523a9a1c27b7972fc0352d087187ff3"
     },
     {
       "path": "lib/widgets/builder.dart",
@@ -199,7 +195,7 @@
     },
     {
       "path": "lib/widgets/chip.dart",
-      "sha256": "b7526d839c0210728c3103feb026e3fe861f55ae88109de35ed36732ac428b85"
+      "sha256": "7ad3a694f5f1757fab0a44016f03edcf90f25d1d27ed6b6bcc22f12380524a65"
     },
     {
       "path": "lib/widgets/container.dart",
@@ -235,7 +231,7 @@
     },
     {
       "path": "lib/widgets/icon.dart",
-      "sha256": "8d96cd8278e8481dc51175849f6b9a0e3605354e90081104af3bdc8344022db1"
+      "sha256": "ccef29a372acc0d35674c6f94a623881b47b0cce4fa19c3d4b831c38edb0189b"
     },
     {
       "path": "lib/widgets/inherited.dart",
@@ -307,7 +303,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "35425b0d04738d0331aad955578d4c988adc697b5bfde0d9cfb708e2c5a258f0"
+      "sha256": "4d3a1adc20996690ddd2443dd0eab7bbe5d3191edcecee52b3730327e9879131"
     }
   ]
 }

@@ -5,11 +5,13 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/dns.dart';
 import 'package:fl_clash/views/config/network.dart';
 import 'package:fl_clash/views/config/scripts.dart';
+import 'package:fl_clash/views/proxies/chain/custom_proxies_manage_view.dart';
 import 'package:fl_clash/widgets/list.dart';
 import 'package:fl_clash/widgets/scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'rule_template_tile.dart';
 import 'rules.dart';
 
 class AdvancedConfigView extends StatelessWidget {
@@ -19,6 +21,13 @@ class AdvancedConfigView extends StatelessWidget {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     List<Widget> items = [
+      const RuleTemplateTile(),
+      ListItem.open(
+        title: Text(appLocalizations.addedRules),
+        subtitle: Text(appLocalizations.controlGlobalAddedRules),
+        leading: const Icon(Icons.library_books),
+        delegate: OpenDelegate(widget: const AddedRulesView(), blur: false),
+      ),
       ListItem.open(
         title: Text(appLocalizations.network),
         subtitle: Text(appLocalizations.networkDesc),
@@ -66,10 +75,12 @@ class AdvancedConfigView extends StatelessWidget {
         ),
       ),
       ListItem.open(
-        title: Text(appLocalizations.addedRules),
-        subtitle: Text(appLocalizations.controlGlobalAddedRules),
-        leading: const Icon(Icons.library_books),
-        delegate: OpenDelegate(widget: const AddedRulesView(), blur: false),
+        title: const Text('落地节点管理'),
+        leading: const Icon(Icons.account_tree_outlined),
+        delegate: const OpenDelegate(
+          widget: CustomProxiesManageView(),
+          blur: false,
+        ),
       ),
       ListItem.open(
         title: Text(appLocalizations.script),

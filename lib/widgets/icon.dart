@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_svg/svg.dart';
 
 class CommonTargetIcon extends StatelessWidget {
@@ -44,11 +45,13 @@ final _cacheMange = LocalImageCacheManager();
 class ImageCacheWidget extends StatefulWidget {
   final String src;
   final Widget defaultWidget;
+  final BaseCacheManager? cache;
 
   const ImageCacheWidget({
     super.key,
     required this.src,
     required this.defaultWidget,
+    this.cache,
   });
 
   @override
@@ -57,6 +60,7 @@ class ImageCacheWidget extends StatefulWidget {
 
 class _ImageCacheWidgetState extends State<ImageCacheWidget> {
   final ValueNotifier<File?> _imageNotifier = ValueNotifier(null);
+  int _generation = 0;
 
   @override
   void initState() {
@@ -67,7 +71,7 @@ class _ImageCacheWidgetState extends State<ImageCacheWidget> {
   @override
   void didUpdateWidget(covariant ImageCacheWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.src == widget.src) {
+    if (oldWidget.src == widget.src && oldWidget.cache == widget.cache) {
       return;
     }
     _imageNotifier.value = null;
@@ -75,10 +79,12 @@ class _ImageCacheWidgetState extends State<ImageCacheWidget> {
   }
 
   void _getImageFormCache() async {
+    final generation = ++_generation;
+    final src = widget.src;
+    final cache = widget.cache ?? _cacheMange;
     try {
-      final src = widget.src;
-      final cacheFile = await _cacheMange.getFileFromCache(src);
-      if (!mounted) {
+      final cacheFile = await cache.getFileFromCache(src);
+      if (!mounted || generation != _generation) {
         return;
       }
       if (cacheFile != null) {
@@ -87,15 +93,14 @@ class _ImageCacheWidgetState extends State<ImageCacheWidget> {
           return;
         }
       }
-      if (!mounted) {
+      final downloadedFile = await cache.downloadFile(src, key: src);
+      // 等待期间可能已换目标或销毁，旧请求不得再写入。
+      if (!mounted || generation != _generation) {
         return;
       }
-      _imageNotifier.value = (await _cacheMange.downloadFile(
-        src,
-        key: src,
-      )).file;
+      _imageNotifier.value = downloadedFile.file;
     } catch (_) {
-      if (!mounted) {
+      if (!mounted || generation != _generation) {
         return;
       }
       _imageNotifier.value = null;

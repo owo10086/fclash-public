@@ -35,6 +35,7 @@ class _OverwriteViewState extends ConsumerState<OverwriteView> {
       return;
     }
     final configMap = await appController.getProfileWithId(profile.id);
+    if (configMap == null) return;
     final content = await encodeYamlTask(configMap);
     if (!mounted) {
       return;

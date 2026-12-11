@@ -314,10 +314,30 @@ def build(log):
         if uploaded.get("size") != len(data) or uploaded.get("digest") != "sha256:" + digest:
             raise ValueError("Private upload checksum verification failed")
         assets.append({"name": path.name, "sha256": digest, "size": len(data), "id": uploaded["id"], "release_id": destination["id"]})
-    record = dict(result, run_id=os.environ["GITHUB_RUN_ID"], run_attempt=os.environ["GITHUB_RUN_ATTEMPT"], assets=assets)
+    private_symbols = upload_private_symbols(client, records, root, result.get('private_symbols', [])) if result.get('private_symbols') else []
+    record = dict(result, run_id=os.environ["GITHUB_RUN_ID"], run_attempt=os.environ["GITHUB_RUN_ATTEMPT"], assets=assets, private_symbols=private_symbols)
     name = record_name(os.environ["BUILD_BRAND"], os.environ["BUILD_PLATFORM"], os.environ["BUILD_ARCH"])
     upload_verified_json(client, records, name, record, replace=True)
     print("Package and contents verified. Uploaded to the private release.")
+
+
+def upload_private_symbols(client, records, root, paths):
+    symbols = []
+    base = (root / '.private-symbols').resolve()
+    client.require_private()
+    if records.get('draft') is not True:
+        raise ValueError('Private symbols require the internal draft')
+    for relative in paths:
+        file = root / relative
+        if file.is_symlink() or not file.resolve().is_relative_to(base) or file.suffix != '.zip':
+            raise ValueError('Unsafe private symbol archive path')
+        data = file.read_bytes()
+        uploaded = client.upload(records, file.name, data, replace=False)
+        digest = hashlib.sha256(data).hexdigest()
+        if uploaded.get('size') != len(data) or uploaded.get('digest') != 'sha256:' + digest:
+            raise ValueError('Private symbol upload checksum verification failed')
+        symbols.append({'name':file.name, 'size':len(data), 'sha256':digest, 'id':uploaded['id'], 'release_id':records['id']})
+    return symbols
 
 
 def record_name(brand, platform, arch):

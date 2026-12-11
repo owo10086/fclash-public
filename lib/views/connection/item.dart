@@ -1,12 +1,48 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/services/remote_config/remote_config_service.dart';
 import 'package:fl_clash/widgets/package_icon.dart';
-import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// 收集当前品牌与配置分组名，用于连接链路中隐藏顶层品牌分组。
+final connectionHiddenBrandNamesProvider = Provider<Set<String>>((ref) {
+  final names = <String>{
+    appName.trim(),
+    RemoteConfigService.configuredAppName.trim(),
+  };
+  if (ref.exists(remoteConfigProvider)) {
+    final remoteName = ref
+        .watch(remoteConfigProvider)
+        .value
+        ?.branding
+        .name
+        .trim();
+    if (remoteName != null) {
+      names.add(remoteName);
+    }
+  }
+  final bundledName = ref
+      .watch(bundledRemoteConfigProvider)
+      .value
+      ?.branding
+      .name
+      .trim();
+  if (bundledName != null) {
+    names.add(bundledName);
+  }
+  final profileLabel = ref.watch(
+    currentProfileProvider.select((profile) => profile?.label.trim()),
+  );
+  if (profileLabel != null) {
+    names.add(profileLabel);
+  }
+  names.remove('');
+  return names;
+});
 
 class TrackerInfoItem extends ConsumerWidget {
   final TrackerInfo trackerInfo;
@@ -22,90 +58,33 @@ class TrackerInfoItem extends ConsumerWidget {
     required this.detailTitle,
   });
 
-  static double get subTitleHeight {
-    return globalState.measure.bodySmallHeight + 20;
+  String _getMetaText(TrackerInfo trackerInfo) {
+    final progress = trackerInfo.progressText;
+    if (progress.isEmpty) {
+      return trackerInfo.start.lastUpdateTimeDesc;
+    }
+    return '${trackerInfo.start.lastUpdateTimeDesc} · $progress';
   }
 
-  String _getSourceText(TrackerInfo trackerInfo) {
-    final progress = trackerInfo.progressText.isNotEmpty
-        ? '${trackerInfo.progressText} · '
-        : '';
-    final traffic = Traffic(up: trackerInfo.upload, down: trackerInfo.download);
-    return '${trackerInfo.start.lastUpdateTimeDesc} · $progress${traffic.desc}';
+  String _getTrafficText(TrackerInfo trackerInfo) {
+    return Traffic(up: trackerInfo.upload, down: trackerInfo.download).desc;
   }
 
   @override
-  Widget build(BuildContext context, ref) {
-    final value = ref.watch(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showPackageIcon = ref.watch(
       patchClashConfigProvider.select(
         (state) =>
             state.findProcessMode == FindProcessMode.always && system.isAndroid,
       ),
     );
-    final title = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(trackerInfo.desc, style: context.textTheme.bodyLarge),
-        // Row(
-        //   mainAxisSize: MainAxisSize.max,
-        //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        //   spacing: 8,
-        //   children: [
-        //     Flexible(
-        //       child: Text(trackerInfo.desc, style: context.textTheme.bodyLarge),
-        //     ),
-        //     Text(
-        //       trackerInfo.start.lastUpdateTimeDesc,
-        //       style: context.textTheme.bodySmall?.copyWith(
-        //         color: context.colorScheme.onSurface.opacity60,
-        //       ),
-        //     ),
-        //   ],
-        // ),
-        const SizedBox(height: 6),
-        Text(
-          _getSourceText(trackerInfo),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: context.textTheme.bodyMedium?.copyWith(
-            color: context.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-    final subTitle = SizedBox(
-      height: subTitleHeight,
-      child: Row(
-        spacing: 8,
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(
-            child: ListView.separated(
-              separatorBuilder: (_, _) => SizedBox(width: 6),
-              padding: EdgeInsets.zero,
-              scrollDirection: Axis.horizontal,
-              itemCount: trackerInfo.chains.length,
-              itemBuilder: (_, index) {
-                final chain = trackerInfo.chains[index];
-                return CommonChip(
-                  label: chain,
-                  labelStyle: context.textTheme.bodySmall?.copyWith(
-                    color: context.colorScheme.onSurfaceVariant,
-                  ),
-                  onPressed: () {
-                    if (onClickKeyword == null) return;
-                    onClickKeyword!(chain);
-                  },
-                );
-              },
-            ),
-          ),
-          if (trailing != null) trailing!,
-        ],
-      ),
-    );
-    final icon = value
+    final hiddenBrands = ref.watch(connectionHiddenBrandNamesProvider);
+    final displayChains = trackerInfo.visibleChains(hiddenBrands);
+    final networkLabel = trackerInfo.metadata.network.trim().toUpperCase();
+    final colorScheme = context.colorScheme;
+    final textTheme = context.textTheme;
+
+    final icon = showPackageIcon
         ? GestureDetector(
             onTap: () {
               if (onClickKeyword == null) return;
@@ -113,16 +92,118 @@ class TrackerInfoItem extends ConsumerWidget {
               if (process.isEmpty) return;
               onClickKeyword!(process);
             },
-            child: Container(
-              margin: const EdgeInsets.only(top: 4),
-              width: 42,
-              height: 42,
+            child: SizedBox(
+              width: 28,
+              height: 28,
               child: PackageIcon(packageName: trackerInfo.metadata.process),
             ),
           )
         : null;
-    return ListItem(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+
+    final firstLine = Row(
+      spacing: 8,
+      children: [
+        Expanded(
+          child: Row(
+            spacing: 6,
+            children: [
+              Flexible(
+                child: Text(
+                  trackerInfo.desc,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+              if (networkLabel.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  child: Text(
+                    networkLabel,
+                    style: textTheme.labelSmall?.copyWith(
+                      fontSize: 10,
+                      height: 1.1,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Text(
+          _getTrafficText(trackerInfo),
+          maxLines: 1,
+          style: textTheme.bodySmall?.copyWith(
+            fontSize: 11.5,
+            height: 1.2,
+            color: colorScheme.onSurfaceVariant,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        if (trailing != null) trailing!,
+      ],
+    );
+
+    final secondLine = LayoutBuilder(
+      builder: (context, constraints) {
+        return Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: Text(
+                _getMetaText(trackerInfo),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.bodySmall?.copyWith(
+                  fontSize: 12,
+                  height: 1.2,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            if (displayChains.isNotEmpty)
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 0.62,
+                ),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
+                      for (final chain in displayChains)
+                        CommonChip(
+                          compact: true,
+                          label: chain,
+                          labelStyle: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          onPressed: () {
+                            if (onClickKeyword == null) return;
+                            onClickKeyword!(chain);
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+
+    return InkWell(
       onTap: () {
         showExtend(
           context,
@@ -135,28 +216,31 @@ class TrackerInfoItem extends ConsumerWidget {
           },
         );
       },
-      title: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 12,
-            children: [
-              if (icon != null) icon,
-              Flexible(child: title),
-            ],
-          ),
-          const SizedBox(height: 8),
-          subTitle,
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        child: Row(
+          spacing: 10,
+          children: [
+            if (icon != null) icon,
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  firstLine,
+                  const SizedBox(height: 3),
+                  secondLine,
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class TrackerInfoDetailView extends StatelessWidget {
+class TrackerInfoDetailView extends ConsumerWidget {
   final TrackerInfo trackerInfo;
 
   const TrackerInfoDetailView({super.key, required this.trackerInfo});
@@ -179,50 +263,30 @@ class TrackerInfoDetailView extends StatelessWidget {
     return process;
   }
 
-  String _getSourceText() {
-    final sourceIP = trackerInfo.metadata.sourceIP;
-    if (sourceIP.isEmpty) {
+  String _getHostText() {
+    final host = trackerInfo.metadata.host.trim();
+    if (host.isEmpty) {
       return '';
     }
-    final sourcePort = trackerInfo.metadata.sourcePort;
-    if (sourcePort.isNotEmpty) {
-      return '$sourceIP:$sourcePort';
-    }
-    return sourceIP;
+    return formatTrackerEndpoint(host, trackerInfo.metadata.destinationPort);
   }
 
   String _getDestinationText() {
-    final destinationIP = trackerInfo.metadata.destinationIP;
+    final destinationIP = trackerInfo.metadata.destinationIP.trim();
     if (destinationIP.isEmpty) {
       return '';
     }
-    final destinationPort = trackerInfo.metadata.destinationPort;
-    if (destinationPort.isNotEmpty) {
-      return '$destinationIP:$destinationPort';
-    }
-    return destinationIP;
+    return formatTrackerEndpoint(
+      destinationIP,
+      trackerInfo.metadata.destinationPort,
+    );
   }
 
-  Widget _buildChains() {
-    final chains = Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: WrapAlignment.end,
-      children: [
-        for (final chain in trackerInfo.chains)
-          CommonChip(label: chain, onPressed: () {}),
-      ],
-    );
-    return ListItem(
-      title: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 20,
-        children: [
-          Text(appLocalizations.proxyChains),
-          Flexible(child: chains),
-        ],
-      ),
+  Widget _buildChains(Set<String> hiddenBrands) {
+    final chainText = trackerInfo.visibleChainsText(hiddenBrands);
+    return _buildItem(
+      title: appLocalizations.proxyChains,
+      desc: chainText.isEmpty ? '—' : chainText,
     );
   }
 
@@ -232,6 +296,9 @@ class TrackerInfoDetailView extends StatelessWidget {
     bool quickCopy = false,
   }) {
     return ListItem(
+      dense: true,
+      minTileHeight: 40,
+      minVerticalPadding: 4,
       title: Row(
         spacing: 16,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -243,11 +310,11 @@ class TrackerInfoDetailView extends StatelessWidget {
               Text(title),
               if (quickCopy)
                 Padding(
-                  padding: EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.only(top: 4),
                   child: IconButton(
                     visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
-                    icon: Icon(Icons.content_copy, size: 18),
+                    icon: const Icon(Icons.content_copy, size: 18),
                     onPressed: () {},
                   ),
                 ),
@@ -260,31 +327,25 @@ class TrackerInfoDetailView extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hiddenBrands = ref.watch(connectionHiddenBrandNamesProvider);
+    final hostText = _getHostText();
+    final destinationText = _getDestinationText();
+    final networkText = trackerInfo.metadata.network.trim().toUpperCase();
     final items = [
       _buildItem(
         title: appLocalizations.creationTime,
-        desc: trackerInfo.start.showFull,
+        desc: trackerInfo.start.toLocal().showFull,
       ),
       if (_getProcessText().isNotEmpty)
         _buildItem(title: appLocalizations.process, desc: _getProcessText()),
-      _buildItem(
-        title: appLocalizations.networkType,
-        desc: trackerInfo.metadata.network,
-      ),
+      if (networkText.isNotEmpty)
+        _buildItem(title: appLocalizations.networkType, desc: networkText),
       _buildItem(title: appLocalizations.rule, desc: _getRuleText()),
-      if (trackerInfo.metadata.host.isNotEmpty)
-        _buildItem(
-          title: appLocalizations.host,
-          desc: trackerInfo.metadata.host,
-        ),
-      if (_getSourceText().isNotEmpty)
-        _buildItem(title: appLocalizations.source, desc: _getSourceText()),
-      if (_getDestinationText().isNotEmpty)
-        _buildItem(
-          title: appLocalizations.destination,
-          desc: _getDestinationText(),
-        ),
+      if (hostText.isNotEmpty)
+        _buildItem(title: appLocalizations.host, desc: hostText)
+      else if (destinationText.isNotEmpty)
+        _buildItem(title: appLocalizations.destination, desc: destinationText),
       _buildItem(
         title: appLocalizations.upload,
         desc: trackerInfo.upload.traffic.show,
@@ -293,41 +354,11 @@ class TrackerInfoDetailView extends StatelessWidget {
         title: appLocalizations.download,
         desc: trackerInfo.download.traffic.show,
       ),
-      if (trackerInfo.metadata.destinationGeoIP.isNotEmpty)
-        _buildItem(
-          title: appLocalizations.destinationGeoIP,
-          desc: trackerInfo.metadata.destinationGeoIP.join(' '),
-        ),
-      if (trackerInfo.metadata.destinationIPASN.isNotEmpty)
-        _buildItem(
-          title: appLocalizations.destinationIPASN,
-          desc: trackerInfo.metadata.destinationIPASN,
-        ),
-      if (trackerInfo.metadata.dnsMode != null)
-        _buildItem(
-          title: appLocalizations.dnsMode,
-          desc: trackerInfo.metadata.dnsMode!.name,
-        ),
-      if (trackerInfo.metadata.specialProxy.isNotEmpty)
-        _buildItem(
-          title: appLocalizations.specialProxy,
-          desc: trackerInfo.metadata.specialProxy,
-        ),
-      if (trackerInfo.metadata.specialRules.isNotEmpty)
-        _buildItem(
-          title: appLocalizations.specialRules,
-          desc: trackerInfo.metadata.specialRules,
-        ),
-      if (trackerInfo.metadata.remoteDestination.isNotEmpty)
-        _buildItem(
-          title: appLocalizations.remoteDestination,
-          desc: trackerInfo.metadata.remoteDestination,
-        ),
-      _buildChains(),
+      _buildChains(hiddenBrands),
     ];
     return SelectionArea(
       child: ListView.builder(
-        padding: EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         itemCount: items.length,
         itemBuilder: (_, index) {
           return items[index];

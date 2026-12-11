@@ -1,6 +1,9 @@
+import 'package:fl_clash/onboarding/first_use_controller.dart';
 import 'dart:math';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/delay_batch_result.dart';
+import 'package:fl_clash/onboarding/first_use_overlay.dart';
 import 'package:fl_clash/common/proxy_search.dart';
 import 'package:fl_clash/controller.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -18,7 +21,17 @@ import 'common.dart';
 typedef GroupNameProxiesMap = Map<String, List<Proxy>>;
 
 class ProxiesListView extends ConsumerStatefulWidget {
-  const ProxiesListView({super.key});
+  const ProxiesListView({
+    super.key,
+    this.guided = false,
+    this.runGuidedDelayTest,
+    this.onGuidedGroupChanged,
+  });
+
+  final VoidCallback? onGuidedGroupChanged;
+  final bool guided;
+  final Future<DelayBatchResult> Function(Future<DelayBatchResult> Function())?
+  runGuidedDelayTest;
 
   @override
   ConsumerState<ProxiesListView> createState() => ProxiesListViewState();
@@ -43,11 +56,13 @@ class ProxiesListViewState extends ConsumerState<ProxiesListView> {
     return _groups[index];
   }
 
-  Future<void> delayTestCurrentGroup() async {
+  String? get visibleGroupName => _visibleGroup?.name;
+
+  Future<DelayBatchResult> delayTestCurrentGroup() async {
     final group = _visibleGroup;
-    if (group == null) return;
+    if (group == null) return delayTest([]);
     final query = ref.read(queryProvider(QueryTag.proxies));
-    await delayTest(
+    return delayTest(
       proxySearchTargets(
         ref.read(currentGroupsStateProvider).value,
         group.name,
@@ -92,9 +107,13 @@ class ProxiesListViewState extends ConsumerState<ProxiesListView> {
 
   void _adjustHeader() {
     if (!mounted) return;
-    _headerStateNotifier.value = _getProxiesListHeaderSelectorState(
+    final next = _getProxiesListHeaderSelectorState(
       !_controller.hasClients ? 0 : _controller.offset,
     );
+    final changed =
+        _headerStateNotifier.value?.currentIndex != next.currentIndex;
+    _headerStateNotifier.value = next;
+    if (changed) widget.onGuidedGroupChanged?.call();
   }
 
   double _getListItemHeight(Type type, ProxyCardType proxyCardType) {
@@ -124,6 +143,7 @@ class ProxiesListViewState extends ConsumerState<ProxiesListView> {
     appController.updateCurrentUnfoldSet(tempUnfoldSet);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _adjustHeader();
+      widget.onGuidedGroupChanged?.call();
     });
   }
 
@@ -160,6 +180,7 @@ class ProxiesListViewState extends ConsumerState<ProxiesListView> {
       items.addAll([
         ListHeader(
           onScrollToSelected: _scrollToGroupSelected,
+          runGuidedDelayTest: widget.runGuidedDelayTest,
           isExpand: isExpand,
           group: group,
           onChange: (String groupName) {
@@ -215,6 +236,8 @@ class ProxiesListViewState extends ConsumerState<ProxiesListView> {
       height: listHeaderHeight,
       child: ListHeader(
         enterAnimated: false,
+        guided: widget.guided && !isAndroidUi,
+        runGuidedDelayTest: widget.runGuidedDelayTest,
         onScrollToSelected: _scrollToGroupSelected,
         key: Key(groupName),
         isExpand: isExpand,
@@ -348,7 +371,7 @@ class ProxiesListViewState extends ConsumerState<ProxiesListView> {
               cardType: state.proxyCardType,
             );
             final itemsOffset = _getItemHeightList(items, state.proxyCardType);
-            return CommonScrollBar(
+            final content = CommonScrollBar(
               controller: _controller,
               thumbVisibility: true,
               trackVisibility: true,
@@ -419,6 +442,18 @@ class ProxiesListViewState extends ConsumerState<ProxiesListView> {
                 ],
               ),
             );
+            return widget.guided
+                ? FirstUseNodeViewport(
+                    minExtent: 160,
+                    targetId:
+                        ref
+                            .watch(firstUseControllerProvider)
+                            .requiresGroupSelection
+                        ? FirstUseTargetId.groupSelector
+                        : FirstUseTargetId.nodeGrid,
+                    child: content,
+                  )
+                : content;
           },
         );
       },
@@ -434,10 +469,15 @@ class ListHeader extends ConsumerStatefulWidget {
   final bool isExpand;
 
   final bool enterAnimated;
+  final bool guided;
+  final Future<DelayBatchResult> Function(Future<DelayBatchResult> Function())?
+  runGuidedDelayTest;
 
   const ListHeader({
     super.key,
     this.enterAnimated = true,
+    this.guided = false,
+    this.runGuidedDelayTest,
     required this.group,
     required this.onChange,
     required this.onScrollToSelected,
@@ -469,11 +509,17 @@ class _ListHeaderState extends ConsumerState<ListHeader> {
         groupName,
         query,
       );
-      await delayTest(proxies, widget.group.testUrl);
+      Future<DelayBatchResult> run() =>
+          delayTest(proxies, widget.group.testUrl);
+      await (widget.runGuidedDelayTest?.call(run) ?? run());
     } finally {
       isLock = false;
     }
   }
+
+  Widget _guidedDelayTarget(Widget child) => widget.guided
+      ? FirstUseTarget(id: FirstUseTargetId.delayTest, child: child)
+      : child;
 
   void _handleChange(String groupName) {
     widget.onChange(groupName);
@@ -564,9 +610,17 @@ class _ListHeaderState extends ConsumerState<ListHeader> {
                             mainAxisAlignment: MainAxisAlignment.start,
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Text(
-                                groupType,
-                                style: context.textTheme.labelMedium?.toLight,
+                              Flexible(
+                                child: Tooltip(
+                                  message: groupType,
+                                  child: Text(
+                                    groupType,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style:
+                                        context.textTheme.labelMedium?.toLight,
+                                  ),
+                                ),
                               ),
                               Flexible(
                                 flex: 1,
@@ -630,15 +684,20 @@ class _ListHeaderState extends ConsumerState<ListHeader> {
                     icon: const Icon(Icons.adjust),
                   ),
                   const SizedBox(width: 2),
-                  IconButton(
-                    iconSize: 22,
-                    padding: const EdgeInsets.all(10),
-                    onPressed: _delayTest,
-                    constraints: const BoxConstraints(
-                      minWidth: 44,
-                      minHeight: 44,
+                  _guidedDelayTarget(
+                    IconButton(
+                      iconSize: 22,
+                      tooltip: widget.guided
+                          ? appLocalizations.delayTest
+                          : null,
+                      padding: const EdgeInsets.all(10),
+                      onPressed: _delayTest,
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                      icon: const Icon(Icons.network_ping),
                     ),
-                    icon: const Icon(Icons.network_ping),
                   ),
                   const SizedBox(width: 6),
                 ] else
@@ -648,7 +707,7 @@ class _ListHeaderState extends ConsumerState<ListHeader> {
                   iconSize: 22,
                   style: IconButton.styleFrom(
                     minimumSize: const Size(44, 44),
-                    maximumSize: isAndroidUi ? Size.infinite : null,
+                    maximumSize: Size.infinite,
                   ),
                   onPressed: () {
                     _handleChange(groupName);
